@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🍳 Recomendador Inteligente de Receitas — IA</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #f5f5f0;
+      color: #2d2d2d;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #e76f51, #f4a261);
+      color: white;
+      padding: 2rem 1rem;
+      text-align: center;
+      box-shadow: 0 2px 12px rgba(231, 111, 81, 0.25);
+    }
+    header h1 { font-size: 2rem; margin-bottom: 0.45rem; }
+    header p  { opacity: 0.95; font-size: 1rem; max-width: 650px; margin: 0 auto; }
+
+    .status-bar {
+      display: inline-flex;
+      gap: 0.75rem;
+      margin-top: 0.9rem;
+      background: rgba(255,255,255,0.18);
+      padding: 0.35rem 0.9rem;
+      border-radius: 20px;
+      font-size: 0.82rem;
+    }
+
+    main { max-width: 840px; margin: 2rem auto; padding: 0 1rem; }
+
+    .card {
+      background: white;
+      border-radius: 14px;
+      padding: 1.5rem;
+      box-shadow: 0 2px 10px rgba(0,0,0,.07);
+      margin-bottom: 1.5rem;
+    }
+    .card h2 { margin-bottom: 0.85rem; color: #e76f51; font-size: 1.15rem; }
+
+    .tag-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      min-height: 50px;
+      border: 2px solid #e0e0e0;
+      border-radius: 10px;
+      padding: 0.55rem;
+      cursor: text;
+      transition: border-color .2s;
+    }
+    .tag-container:focus-within { border-color: #e76f51; }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: #fff3ee;
+      border: 1px solid #e76f51;
+      color: #c94c2e;
+      border-radius: 20px;
+      padding: 0.25rem 0.7rem;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+    .tag button {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #e76f51;
+      font-size: 1.05rem;
+      line-height: 1;
+      padding: 0;
+    }
+
+    #ingredient-input {
+      border: none;
+      outline: none;
+      flex: 1;
+      min-width: 190px;
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+
+    .input-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 0.45rem;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .input-hint { font-size: 0.8rem; color: #777; }
+    .btn-clear {
+      background: none;
+      border: none;
+      color: #888;
+      font-size: 0.82rem;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .btn-clear:hover { color: #e76f51; }
+
+    .suggestions { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.9rem; align-items: center; }
+    .suggestions span {
+      background: #f2f2ef;
+      border-radius: 20px;
+      padding: 0.28rem 0.75rem;
+      font-size: 0.83rem;
+      cursor: pointer;
+      transition: background .15s, transform .1s;
+    }
+    .suggestions span:hover { background: #ffe0d6; transform: translateY(-1px); }
+
+    .btn-recomendar {
+      display: block;
+      width: 100%;
+      margin-top: 1.1rem;
+      padding: 0.9rem;
+      background: #e76f51;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .2s, transform .1s;
+    }
+    .btn-recomendar:hover  { background: #cf5c3e; }
+    .btn-recomendar:active { transform: scale(.99); }
+    .btn-recomendar:disabled { background: #ccc; cursor: not-allowed; }
+
+    .loading { text-align: center; padding: 2rem; color: #777; display: none; }
+    .spinner {
+      width: 40px; height: 40px;
+      border: 4px solid #f0f0f0;
+      border-top: 4px solid #e76f51;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 1rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #results { display: none; }
+    .results-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .meta { font-size: 0.82rem; color: #777; }
+
+    .receita-card {
+      background: white;
+      border-radius: 14px;
+      padding: 1.35rem 1.5rem;
+      box-shadow: 0 2px 10px rgba(0,0,0,.07);
+      margin-bottom: 1rem;
+      border-left: 5px solid #e76f51;
+      position: relative;
+    }
+    .receita-rank {
+      position: absolute;
+      top: 0.9rem; right: 1.25rem;
+      font-size: 1.6rem;
+      opacity: 0.14;
+      font-weight: 900;
+    }
+    .receita-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.65rem;
+      padding-right: 2rem;
+    }
+    .receita-nome {
+      font-size: 1.12rem;
+      font-weight: 700;
+      text-transform: capitalize;
+    }
+    .badge-tempo {
+      font-size: 0.8rem;
+      color: #666;
+      background: #f5f5f0;
+      padding: 0.15rem 0.55rem;
+      border-radius: 12px;
+    }
+    .badge-compat {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.15rem 0.6rem;
+      border-radius: 12px;
+    }
+    .badge-full { background: #e8f5e9; color: #2e7d32; }
+    .badge-partial { background: #fff3e0; color: #e65100; }
+
+    .compat-bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      margin-bottom: 0.9rem;
+    }
+    .compat-bar {
+      flex: 1;
+      height: 8px;
+      background: #f0f0f0;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .compat-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #f4a261, #e76f51);
+      border-radius: 4px;
+      transition: width 0.5s ease;
+    }
+    .compat-pct {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #e76f51;
+      white-space: nowrap;
+    }
+
+    .tags-section { margin-bottom: 0.65rem; }
+    .tags-section label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: #777;
+      display: block;
+      margin-bottom: 0.3rem;
+    }
+    .tag-list { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .tag-pill { border-radius: 20px; padding: 0.18rem 0.6rem; font-size: 0.8rem; }
+    .tag-have    { background: #e8f5e9; color: #2e7d32; border: 1px solid #c8e6c9; }
+    .tag-missing { background: #fce4ec; color: #c62828; border: 1px solid #ffcdd2; }
+
+    .btn-detalhes {
+      margin-top: 0.5rem;
+      background: #fafaf8;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 0.45rem 0.85rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #555;
+      cursor: pointer;
+    }
+    .btn-detalhes:hover { background: #fff3ee; border-color: #e76f51; color: #e76f51; }
+
+    .detalhes-box {
+      display: none;
+      margin-top: 0.85rem;
+      padding-top: 0.85rem;
+      border-top: 1px dashed #e5e5e5;
+    }
+    .detalhes-box.open { display: block; }
+    .detalhes-box h4 { font-size: 0.88rem; color: #e76f51; margin-bottom: 0.4rem; }
+    .passos-lista { padding-left: 1.25rem; font-size: 0.88rem; line-height: 1.55; color: #444; }
+    .passos-lista li { margin-bottom: 0.35rem; }
+
+    .alert { padding: 1rem; border-radius: 10px; margin-bottom: 1rem; font-size: 0.94rem; }
+    .alert-warn  { background: #fff8e1; border: 1px solid #ffe082; color: #795548; }
+    .alert-error { background: #fce4ec; border: 1px solid #ef9a9a; color: #c62828; }
+
+    footer { text-align: center; padding: 2rem 1rem; font-size: 0.8rem; color: #999; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🍳 Recomendador Inteligente de Receitas</h1>
+  <p>Informe os ingredientes disponíveis em português ou inglês e receba as 5 receitas mais compatíveis via n8n + IA (TF-IDF).</p>
+  <div class="status-bar" id="status-bar">
+    <span id="status-api">⏳ Verificando motor de IA...</span>
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <h2>🥕 Quais ingredientes você tem disponíveis?</h2>
+
+    <div class="tag-container" id="tag-container">
+      <input
+        id="ingredient-input"
+        type="text"
+        list="ingredientes-padrao"
+        placeholder="Digite um ingrediente (ex: ovo, frango, tomate) e tecle Enter..."
+        autocomplete="off"
+      />
+      <datalist id="ingredientes-padrao"></datalist>
+    </div>
+
+    <div class="input-row">
+      <p class="input-hint">Pressione <strong>Enter</strong> ou <strong>vírgula</strong> para adicionar. Revise os itens antes de buscar.</p>
+      <button type="button" class="btn-clear" onclick="clearTags()">Limpar todos</button>
+    </div>
+
+    <div class="suggestions">
+      <strong style="font-size:.82rem;color:#777">Sugestões rápidas:</strong>
+      <span onclick="addTag('ovo')">🥚 ovo</span>
+      <span onclick="addTag('farinha')">🌾 farinha</span>
+      <span onclick="addTag('manteiga')">🧈 manteiga</span>
+      <span onclick="addTag('açúcar')">🍬 açúcar</span>
+      <span onclick="addTag('leite')">🥛 leite</span>
+      <span onclick="addTag('frango')">🍗 frango</span>
+      <span onclick="addTag('alho')">🧄 alho</span>
+      <span onclick="addTag('tomate')">🍅 tomate</span>
+      <span onclick="addTag('arroz')">🍚 arroz</span>
+      <span onclick="addTag('macarrão')">🍝 macarrão</span>
+      <span onclick="addTag('batata')">🥔 batata</span>
+      <span onclick="addTag('cebola')">🧅 cebola</span>
+      <span onclick="addTag('queijo')">🧀 queijo</span>
+      <span onclick="addTag('carne')">🥩 carne</span>
+      <span onclick="addTag('salmão')">🐟 salmão</span>
+      <span onclick="addTag('chocolate')">🍫 chocolate</span>
+    </div>
+
+    <button class="btn-recomendar" id="btn-rec" onclick="recomendar()">
+      🔍 Recomendar Receitas
+    </button>
+  </div>
+
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p>Orquestrando via n8n e analisando compatibilidade com IA…</p>
+  </div>
+
+  <div id="results"></div>
+</main>
+
+<footer>
+  Sistema Inteligente de Recomendação de Receitas · Faculdade Nova Roma · Ciência da Computação<br/>
+  Luísa de Andrade Deschamps · Projeto Integrador IA 2026
+</footer>
+
+<script>
+  const N8N_WEBHOOK = 'http://localhost:5678/webhook/receitas';
+  const API_BASE = 'http://127.0.0.1:8000';
+
+  let tags = [];
+
+  async function inicializar() {
+    const statusEl = document.getElementById('status-api');
+    try {
+      const [healthRes, ingRes] = await Promise.all([
+        fetch(`${API_BASE}/health`),
+        fetch(`${API_BASE}/ingredientes`)
+      ]);
+      if (healthRes.ok) {
+        const health = await healthRes.json();
+        statusEl.textContent = `✅ IA Online · ${health.total_receitas_base.toLocaleString('pt-BR')} receitas · Modelo v${health.modelo_versao}`;
+      }
+      if (ingRes.ok) {
+        const data = await ingRes.json();
+        const datalist = document.getElementById('ingredientes-padrao');
+        datalist.innerHTML = (data.ingredientes || [])
+          .map(item => `<option value="${item}">`)
+          .join('');
+      }
+    } catch {
+      statusEl.textContent = '⚠️ Verifique se o servidor Python (porta 8000) e o n8n (porta 5678) estão rodando';
+    }
+  }
+
+  function renderTags() {
+    const container = document.getElementById('tag-container');
+    const input = document.getElementById('ingredient-input');
+    container.querySelectorAll('.tag').forEach(el => el.remove());
+
+    tags.forEach((tag, i) => {
+      const el = document.createElement('div');
+      el.className = 'tag';
+      el.innerHTML = `<span>${tag}</span><button type="button" onclick="removeTag(${i})" title="Remover">×</button>`;
+      container.insertBefore(el, input);
+    });
+  }
+
+  function addTag(value) {
+    const parts = String(value).split(',');
+    for (const part of parts) {
+      const val = part.trim().toLowerCase();
+      if (val && !tags.includes(val)) {
+        tags.push(val);
+      }
+    }
+    renderTags();
+    document.getElementById('ingredient-input').value = '';
+  }
+
+  function removeTag(index) {
+    tags.splice(index, 1);
+    renderTags();
+  }
+
+  function clearTags() {
+    tags = [];
+    renderTags();
+    document.getElementById('results').style.display = 'none';
+  }
+
+  document.getElementById('tag-container').addEventListener('click', () => {
+    document.getElementById('ingredient-input').focus();
+  });
+
+  document.getElementById('ingredient-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      addTag(e.target.value);
+    } else if (e.key === 'Backspace' && e.target.value === '' && tags.length > 0) {
+      tags.pop();
+      renderTags();
+    }
+  });
+
+  function toggleDetalhes(idx) {
+    const box = document.getElementById(`detalhes-${idx}`);
+    const btn = document.getElementById(`btn-det-${idx}`);
+    const aberto = box.classList.toggle('open');
+    btn.textContent = aberto ? '▲ Ocultar modo de preparo' : '▼ Ver modo de preparo completo';
+  }
+
+  async function recomendar() {
+    // Adicionar o texto ainda não confirmado no input, se houver
+    const pending = document.getElementById('ingredient-input').value.trim();
+    if (pending) addTag(pending);
+
+    if (tags.length === 0) {
+      document.getElementById('results').style.display = 'block';
+      document.getElementById('results').innerHTML = `
+        <div class="alert alert-warn">⚠️ Por favor, informe pelo menos um ingrediente disponível antes de buscar receitas.</div>
+      `;
+      return;
+    }
+
+    const btn = document.getElementById('btn-rec');
+    btn.disabled = true;
+    document.getElementById('loading').style.display = 'block';
+    document.getElementById('results').style.display = 'none';
+
+    try {
+      const response = await fetch(N8N_WEBHOOK, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ingredientes: tags, top_n: 5 })
+      });
+
+      const data = await response.json();
+      if (!response.ok && !data.erro) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      renderResultados(data);
+    } catch (err) {
+      renderErro(err.message);
+    } finally {
+      btn.disabled = false;
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('results').style.display = 'block';
+      document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+
+  function renderResultados(data) {
+    const container = document.getElementById('results');
+
+    if (data.erro) {
+      container.innerHTML = `<div class="alert alert-error">❌ ${data.erro}</div>`;
+      return;
+    }
+
+    const receitas = data.receitas || [];
+    const tempo = data.tempo_segundos ?? '—';
+    const total = data.total_receitas_base ? Number(data.total_receitas_base).toLocaleString('pt-BR') : '—';
+    const via = data.orquestrado_por ? ` · Via ${data.orquestrado_por}` : '';
+
+    let html = `
+      <div class="results-header">
+        <h2 style="color:#e76f51">🍽️ Receitas Recomendadas</h2>
+        <span class="meta">Base: ${total} receitas · Tempo: ${tempo}s · Modelo v${data.modelo_versao ?? '?'} / Dados v${data.dados_versao ?? '?'}${via}</span>
+      </div>
+    `;
+
+    if (data.aviso) {
+      html += `<div class="alert alert-warn">⚠️ ${data.aviso}</div>`;
+    }
+
+    if (receitas.length > 0) {
+      receitas.forEach((r, i) => {
+        const pct = r.compatibilidade_pct ?? 0;
+        const tempoR = r.tempo_minutos ? `<span class="badge-tempo">⏱ ${r.tempo_minutos} min</span>` : '';
+        const badgeCompat = r.totalmente_compativel
+          ? `<span class="badge-compat badge-full">✅ Totalmente compatível</span>`
+          : `<span class="badge-compat badge-partial">⚠️ Faltam ${(r.ingredientes_faltando || []).length} ingrediente(s)</span>`;
+
+        const tagsTem = (r.ingredientes_em_comum || []).map(item => `<span class="tag-pill tag-have">✅ ${item}</span>`).join('');
+        const tagsFaltam = (r.ingredientes_faltando || []).slice(0, 8).map(item => `<span class="tag-pill tag-missing">❌ ${item}</span>`).join('');
+        const maisIngred = (r.ingredientes_faltando || []).length > 8
+          ? `<span class="tag-pill" style="background:#f5f5f5;color:#777">+${r.ingredientes_faltando.length - 8} mais</span>`
+          : '';
+
+        const passos = (r.passos || []).map(p => `<li>${p}</li>`).join('') || '<li>Modo de preparo não informado na base.</li>';
+
+        html += `
+          <div class="receita-card">
+            <span class="receita-rank">#${i + 1}</span>
+            <div class="receita-top">
+              <div class="receita-nome">${r.nome}</div>
+              ${tempoR}
+              ${badgeCompat}
+            </div>
+
+            <div class="compat-bar-wrap">
+              <div class="compat-bar"><div class="compat-fill" style="width:${pct}%"></div></div>
+              <span class="compat-pct">${pct}% compatível</span>
+            </div>
+
+            ${tagsTem ? `<div class="tags-section"><label>Ingredientes disponíveis (${r.ingredientes_em_comum.length})</label><div class="tag-list">${tagsTem}</div></div>` : ''}
+            ${tagsFaltam ? `<div class="tags-section"><label>Ingredientes necessários que faltam</label><div class="tag-list">${tagsFaltam}${maisIngred}</div></div>` : ''}
+
+            <button type="button" class="btn-detalhes" id="btn-det-${i}" onclick="toggleDetalhes(${i})">
+              ▼ Ver modo de preparo completo
+            </button>
+            <div class="detalhes-box" id="detalhes-${i}">
+              <h4>📝 Modo de Preparo</h4>
+              <ol class="passos-lista">${passos}</ol>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    container.innerHTML = html;
+  }
+
+  function renderErro(msg) {
+    document.getElementById('results').innerHTML = `
+      <div class="alert alert-error">
+        ❌ <strong>Não foi possível gerar as recomendações.</strong><br/>
+        Verifique se o <strong>n8n</strong> (porta 5678, com o workflow ativo) e o <strong>servidor Python</strong> (porta 8000) estão em execução.<br/>
+        <small>Detalhe técnico: ${msg}</small>
+      </div>
+    `;
+  }
+
+  inicializar();
+</script>
+
+</body>
+</html>

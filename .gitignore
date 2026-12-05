@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# Arquivos brutos do Kaggle (muito grandes para o Git)
+data/recipes_raw.csv
+data/RAW_*.csv
+data/PP_*.csv
+data/interactions_*.csv
+data/ingr_map.pkl
+
+# Cache binário (gerado automaticamente na primeira execução)
+model/model_cache.pkl
+
+# Ambiente e sistema
+.env
+.DS_Store
+Thumbs.db

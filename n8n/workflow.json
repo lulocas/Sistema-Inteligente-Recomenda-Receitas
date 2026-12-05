@@ -1,0 +1,152 @@
+{
+  "name": "Recomendador de Receitas — Hiperautomação IA",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "receitas",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "webhook-node",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300],
+      "webhookId": "receitas-webhook-ia"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst body = input.body || input;\nconst ingredientes = body.ingredientes;\n\nif (!Array.isArray(ingredientes) || ingredientes.filter(i => String(i).trim() !== '').length === 0) {\n  return [{\n    json: {\n      valido: false,\n      erro: 'Nenhum ingrediente informado. Informe pelo menos um ingrediente disponível.',\n      receitas: []\n    }\n  }];\n}\n\nconst limpos = ingredientes.map(i => String(i).trim()).filter(Boolean);\nreturn [{\n  json: {\n    valido: true,\n    ingredientes: limpos,\n    top_n: body.top_n || 5\n  }\n}];\n"
+      },
+      "id": "validate-node",
+      "name": "Validar Ingredientes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-valido",
+              "leftValue": "={{ $json.valido }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-valid-node",
+      "name": "Ingredientes Válidos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [660, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/recomendar",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ ingredientes: $json.ingredientes, top_n: $json.top_n }) }}",
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "id": "http-ai-node",
+      "name": "Motor de IA (TF-IDF)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 220],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const res = $input.first().json;\n\nif (res.error) {\n  return [{\n    json: {\n      erro: 'Base de receitas ou motor de IA indisponível no momento. Verifique se o servidor Python está ativo.',\n      detalhe: res.error.message || String(res.error),\n      receitas: [],\n      orquestrado_por: 'n8n'\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    ...res,\n    orquestrado_por: 'n8n'\n  }\n}];\n"
+      },
+      "id": "format-node",
+      "name": "Formatar Resposta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 220]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              { "name": "Access-Control-Allow-Origin", "value": "*" },
+              { "name": "Content-Type", "value": "application/json" }
+            ]
+          }
+        }
+      },
+      "id": "respond-ok-node",
+      "name": "Responder ao Usuário",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1340, 220]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { erro: $json.erro, receitas: [], orquestrado_por: 'n8n' } }}",
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              { "name": "Access-Control-Allow-Origin", "value": "*" },
+              { "name": "Content-Type", "value": "application/json" }
+            ]
+          }
+        }
+      },
+      "id": "respond-err-node",
+      "name": "Responder Erro Validação",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [900, 420]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [[{ "node": "Validar Ingredientes", "type": "main", "index": 0 }]]
+    },
+    "Validar Ingredientes": {
+      "main": [[{ "node": "Ingredientes Válidos?", "type": "main", "index": 0 }]]
+    },
+    "Ingredientes Válidos?": {
+      "main": [
+        [{ "node": "Motor de IA (TF-IDF)", "type": "main", "index": 0 }],
+        [{ "node": "Responder Erro Validação", "type": "main", "index": 0 }]
+      ]
+    },
+    "Motor de IA (TF-IDF)": {
+      "main": [[{ "node": "Formatar Resposta", "type": "main", "index": 0 }]]
+    },
+    "Formatar Resposta": {
+      "main": [[{ "node": "Responder ao Usuário", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

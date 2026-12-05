@@ -1,0 +1,10 @@
+{
+  "precisao_at5_media": 0.9167,
+  "tempo_medio_segundos": 0.1024,
+  "tempo_maximo_segundos": 0.1278,
+  "taxa_consultas_validas": 1.0,
+  "regras_e_requisitos_ok": true,
+  "falhas_requisitos": [],
+  "criterios_atendidos": true,
+  "total_casos_testados": 12
+}
